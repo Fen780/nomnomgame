@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500"><defs><linearGradient id="g" y2="1"><stop stop-color="#b9dce0"/><stop offset="1" stop-color="#d9e8c8"/></linearGradient></defs><path fill="url(#g)" d="M0 0h600v500H0z"/><circle cx="500" cy="90" r="42" fill="#f5d58e" opacity=".65"/><path d="M0 330q150-90 300 0t300 0v170H0Z" fill="#9ab99d" opacity=".55"/><g fill="#729e80" opacity=".5"><circle cx="70" cy="290" r="30"/><circle cx="120" cy="270" r="42"/><circle cx="530" cy="295" r="40"/><circle cx="480" cy="270" r="32"/></g><path d="M0 390q110-50 220 0t220 0 160 0v110H0Z" fill="#b2c89e" opacity=".65"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500">
+  <defs>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#b8b58d"/>
+      <circle cx="6.5" cy="6.5" r="1.2" fill="#b8b58d"/>
+    </pattern>
+  </defs>
+  <path fill="#a2cfd0" d="M0 0h600v500H0z"/>
+  <path d="M0 184Q133 219 317 164 477 116 600 142v144H0z" fill="#86b6b2"/>
+  <circle cx="481" cy="106" r="61" fill="#f1d99f"/>
+  <path d="M422 119q65 11 118-20a61 61 0 0 1-118 20z" fill="#b9c9a7"/>
+  <path d="M422 119q65 11 118-20a61 61 0 0 1-118 20z" fill="url(#dots)" opacity=".45"/>
+  <g fill="none" stroke="#547171" stroke-width="4" stroke-linecap="round" opacity=".66">
+    <path d="M34 101h94m-71 10h42m379 70h80m-25 10h43M18 214h39"/>
+  </g>
+  <path d="M0 299q108-54 199-16 114 51 206 3 98-53 195-5v219H0z" fill="#7eaa8c"/>
+  <path d="M0 367q128-61 243-11 142 54 239-12 72-46 118-36v192H0z" fill="#679680" stroke="#557b70" stroke-width="5"/>
+  <path d="M0 420q155-39 288-6 154 36 312-35v121H0z" fill="#548275" stroke="#456c66" stroke-width="5"/>
+  <path d="M0 422q97-26 194-19-40 34-194 67zm600-42v71q-65 21-141 21 78-48 141-92z" fill="url(#dots)" opacity=".25"/>
+  <g fill="#4d766e" stroke="#436561" stroke-width="4" stroke-linejoin="round">
+    <path d="M0 378v-97q58 13 64 90Q42 286 98 262q18 58-26 106 31-23 61-12-37 35-92 37z"/>
+    <path d="M600 361v-108q-51 27-59 96 9-64-34-83-19 47 28 89-30-27-61-14 28 35 79 36z"/>
+  </g>
+  <g fill="none" stroke="#7aa08a" stroke-width="4" stroke-linecap="round">
+    <path d="M8 300q31 17 41 49m34-62-14 41m520-50-34 48m-43-43 14 34"/>
+    <path d="m82 440 17-4m29 19 12-2m334-25 20-5m35-19 13-4"/>
+  </g>
+</svg>

@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 13q8-12 19-7-2 13-16 12" fill="#75b96d" stroke="#493b4a" stroke-width="3"/><g fill="#8762bb" stroke="#493b4a" stroke-width="3"><circle cx="22" cy="25" r="10"/><circle cx="41" cy="25" r="10"/><circle cx="16" cy="42" r="10"/><circle cx="32" cy="42" r="10"/><circle cx="48" cy="42" r="10"/><circle cx="25" cy="56" r="8"/><circle cx="40" cy="56" r="8"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g stroke="#231b2c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 17Q35 7 49 6 50 18 35 21z" fill="#6caf91"/>
+    <path d="M33 21q0-9-8-14" fill="none"/>
+    <circle cx="32" cy="50" r="10" fill="#8560a0"/>
+    <circle cx="23" cy="40" r="11" fill="#9871ba"/>
+    <circle cx="41" cy="40" r="11" fill="#9871ba"/>
+    <circle cx="17" cy="26" r="11" fill="#aa7cca"/>
+    <circle cx="47" cy="26" r="11" fill="#aa7cca"/>
+    <circle cx="32" cy="29" r="11" fill="#b88bd0"/>
+    <path d="M12 24q1-3 4-3m27 2q1-2 4-2m-20 7q0-4 4-4m6 17 2-2" fill="none" stroke="#fff0ce" stroke-width="3"/>
+  </g>
+</svg>

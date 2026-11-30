@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { GameScene } from "./GameScene";
+import { MenuScene } from "./MenuScene";
 import { GAME_CONFIG } from "./gameConfig";
 
 export function createGame(parent: string): Phaser.Game {
@@ -9,7 +10,7 @@ export function createGame(parent: string): Phaser.Game {
     width: GAME_CONFIG.canvas.width,
     height: GAME_CONFIG.canvas.height,
     backgroundColor: GAME_CONFIG.canvas.backgroundColor,
-    scene: [GameScene],
+    scene: [MenuScene, GameScene],
     scale: {
       // The canvas matches its parent element, so the playfield fills the
       // whole phone screen in portrait and landscape. The scene relayouts

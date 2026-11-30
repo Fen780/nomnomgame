@@ -56,6 +56,19 @@ function tone(
 }
 
 export const sfx = {
+  unlock(): void {
+    if (!muted) getContext();
+  },
+
+  arcadeShot(): void {
+    tone(740, 70, "triangle", 320);
+  },
+
+  victory(): void {
+    tone(440, 250, "triangle", 880);
+    tone(660, 400, "sine", 1320);
+  },
+
   /** Catch pop: the pitch rises with the combo multiplier. */
   catch(multiplier: number): void {
     const base = 440 * Math.pow(1.12, Math.min(multiplier, 5));

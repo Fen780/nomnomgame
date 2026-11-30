@@ -18,6 +18,13 @@
  *    ui          – all texts, colors, font sizes and layout offsets
  * ─────────────────────────────────────────────────────────────────────────────
  */
+export type AttackPattern = "aimed" | "edges" | "double" | "diagonal";
+export interface BossProfile {
+  name: string;
+  texture: string;
+  attacks: readonly AttackPattern[];
+}
+
 export const GAME_CONFIG = {
   canvas: {
     width: 600, // px
@@ -31,9 +38,6 @@ export const GAME_CONFIG = {
     halfWidth: 26, // collision radius (px)
     yFromBottom: 52, // distance from the bottom edge (px)
     displaySize: 76,
-    phase1Texture: "cat",
-    phase2Texture: "demon-cat",
-    phase3Texture: "spirit-cat",
   },
 
   item: {
@@ -61,11 +65,11 @@ export const GAME_CONFIG = {
 
   difficulty: {
     baseFallSpeed: 150, // px/sec at game start
-    maxFallSpeed: 650, // px/sec cap
-    speedRampPerSecond: 4, // px/sec added to fall speed every second
+    maxFallSpeed: 420, // px/sec cap
+    speedRampPerSecond: 0.8, // px/sec added to fall speed every second
     baseSpawnIntervalMs: 1000, // ms between drops at game start
-    minSpawnIntervalMs: 320, // ms cap
-    spawnIntervalRampPerSecond: 10, // ms removed from interval every second
+    minSpawnIntervalMs: 650, // ms cap
+    spawnIntervalRampPerSecond: 0.65, // ms removed from interval every second
   },
 
   scoring: {
@@ -74,7 +78,7 @@ export const GAME_CONFIG = {
     starScore: 3, // points for catching a star (phase 2)
     bombDamage: 2, // lives lost when catching a bomb (phase 2)
     garbageDamage: 1, // lives lost when catching garbage
-    missedFoodDamage: 0, // lives lost when food falls (0 = a miss only breaks the combo)
+    missedFoodDamage: 1, // lives lost when food falls (the combo also breaks)
   },
 
   // Combo: consecutive food catches multiply the score; any damage or
@@ -93,15 +97,12 @@ export const GAME_CONFIG = {
     effectColor: 0xffdf5d,
     particleCount: 8,
     particleSpeed: 110,
-    trailColor: 0xff794f,
     effectDurationMs: 460,
-    trailDurationMs: 180,
     lessonYRatio: 0.4,
     upgradeYRatio: 0.32,
     popScale: 1.2,
     popLiftPx: 32,
     particleRadius: 4,
-    trailWidth: 4,
   },
 
   drops: {
@@ -121,6 +122,7 @@ export const GAME_CONFIG = {
     magnetTexture: "magnet",
     shieldTexture: "shield",
     slowdownTexture: "slowdown",
+    coin: { chance: 0.01, firstAtSeconds: 25, cooldownSeconds: 30, reward: 1 },
   },
 
   phases: {
@@ -136,8 +138,72 @@ export const GAME_CONFIG = {
     phase3BackgroundTexture: "background-cosmos",
     phase2Heart: "💖", // bright hearts stay readable on the hell-red background
     phase3Heart: "💜", // and on the void-purple background
-    demonEmoji: "😈", // the cat turns into a demon in phase 2
-    phase3Emoji: "👻", // and ascends into a spirit in phase 3
+  },
+
+  encounters: {
+    firstWaitSeconds: [20, 30],
+    repeatWaitSeconds: [30, 50],
+    rewards: [8, 10, 12],
+    poolSizes: [2, 4, 5],
+    enemies: [
+      {
+        name: "Садовый дозорный",
+        texture: "boss-garden",
+        attacks: ["aimed", "edges"],
+      },
+      {
+        name: "Тостер-бунтарь",
+        texture: "boss-toaster",
+        attacks: ["edges", "aimed"],
+      },
+      {
+        name: "Вулканический страж",
+        texture: "boss-volcano",
+        attacks: ["edges", "double", "aimed"],
+      },
+      {
+        name: "Медуза-пират",
+        texture: "boss-jellyfish",
+        attacks: ["diagonal", "double", "edges"],
+      },
+      {
+        name: "Король свалки",
+        texture: "boss",
+        attacks: ["aimed", "double", "diagonal"],
+      },
+    ] satisfies readonly BossProfile[],
+    hp: [8, 12],
+    comboTarget: 6,
+    orderTarget: [3, 6],
+    orderDropLimit: 4,
+    warningMs: 900,
+    attackIntervalMs: 2_800,
+    introMs: 2_000,
+    throwTravelMs: 1_000,
+    throwTailMs: 360,
+    hazardSize: 42,
+    hazardRadius: 15,
+    bombDamage: 2,
+    garbageDamage: 1,
+    laneClearance: 50,
+    alternateOffsetRatio: 0.32,
+    alignByProgress: 0.65, // near the cat row the projectile stays in its target lane
+    firstDropWaitMs: 1_000,
+    missedDropWaitMs: 700,
+    firedDropWaitMs: 1_000,
+    dropTravelMs: 1_150,
+    dropSize: 46,
+    dropRadius: 17,
+    firingMs: 4_000,
+    shotIntervalMs: 500,
+    shotTravelMs: 300,
+    shotSize: 32,
+    shotDamage: 1,
+    bossMaxWidth: 154,
+    bossArenaWidthRatio: 0.34,
+    bossRunwayWidthRatio: 0.72,
+    bossAspectRatio: 1.6,
+    topGap: 8,
   },
 
   ui: {
@@ -353,3 +419,10 @@ export const GAME_CONFIG = {
     flashDurationMs: 240,
   },
 } as const;
+
+export function sampleInterval(
+  [min, max]: readonly [number, number],
+  rng: number,
+): number {
+  return min + (max - min) * rng;
+}
