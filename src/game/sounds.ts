@@ -95,4 +95,9 @@ export const sfx = {
     muted = !muted;
     return muted;
   },
+
+  /** Current mute state, used by the on-screen sound button. */
+  isMuted(): boolean {
+    return muted;
+  },
 };

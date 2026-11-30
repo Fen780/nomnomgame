@@ -27,6 +27,7 @@ body,
 
 body {
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 #app {
@@ -42,8 +43,110 @@ body {
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+  /* Mobile: no scrolling, pinch-zoom or tap highlight on the playfield. */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 canvas {
   display: block;
+  touch-action: none;
+}
+
+/*
+ * Phones and tablets: the game fills the whole screen instead of sitting in a
+ * small 640×480 window. Desktop keeps the compact centered frame above.
+ */
+@media (max-width: 768px), (pointer: coarse) {
+  #app {
+    padding: 0;
+  }
+
+  #game {
+    width: 100vw;
+    height: 100vh; /* fallback for older browsers */
+    height: 100dvh; /* follows the visible viewport on mobile */
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/*
+ * Phone landscape: cap the playfield width (aspect ≤ 1.6) so the cat does not
+ * have to run across the whole screen. The field stays centered, with dark
+ * side bars. Portrait keeps the full screen.
+ */
+@media (max-width: 768px) and (orientation: landscape),
+  (pointer: coarse) and (orientation: landscape) {
+  #game {
+    width: min(100vw, 160dvh);
+  }
+}
+
+/*
+ * On-screen movement arrows. They are DOM elements (not Phaser objects) so in
+ * landscape they can sit in the dark side bars outside the capped playfield,
+ * right at the screen edges where thumbs rest.
+ */
+#touch-controls {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  #touch-controls {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: block;
+    pointer-events: none;
+  }
+}
+
+/* Beats the media query above when the game is paused or over. */
+#touch-controls[hidden] {
+  display: none;
+}
+
+.touch-arrow {
+  position: absolute;
+  top: 62%; /* thumb zone in portrait */
+  transform: translateY(-50%);
+  pointer-events: auto;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 42px;
+  line-height: 1;
+  color: #f8fafc;
+  background: rgb(15 23 42 / 40%);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.touch-arrow.is-pressed {
+  background: rgb(15 23 42 / 70%);
+}
+
+.touch-arrow--left {
+  left: max(12px, env(safe-area-inset-left));
+}
+
+.touch-arrow--right {
+  right: max(12px, env(safe-area-inset-right));
+}
+
+/* Landscape: slightly lower so the buttons clear the cat's row. */
+@media (orientation: landscape) {
+  .touch-arrow {
+    top: 58%;
+  }
 }

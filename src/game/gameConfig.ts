@@ -83,6 +83,7 @@ export const GAME_CONFIG = {
     catchesPerStep: 3, // streak length needed for +1 multiplier
     maxMultiplier: 5,
     comboTextOffsetX: 160, // px to the right of the score text
+    comboTextOffsetXNarrow: 118, // same, but on a narrow phone screen
     comboFontSize: "20px",
     comboColor: "#fdba74", // light orange: readable on the dark HUD plate
     comboPulseScale: 1.35, // scale pulse when the multiplier grows
@@ -233,9 +234,35 @@ export const GAME_CONFIG = {
 
     // Controls hint (bottom of the screen)
     controlsHint: "← → / A D or mouse — move · Esc — pause · M — sound",
+    controlsHintCompact: "← → / A D · mouse · Esc · M", // narrow window, no touch
     controlsFontSize: "16px",
     controlsColor: "#64748b",
     controlsYFromBottom: 8, // distance from the bottom edge (px)
+
+    // Phone-only HUD adjustments.
+    mobile: {
+      breakpointWidth: 620, // narrower than this = compact HUD layout (also landscape)
+      livesGapY: 6, // gap between the score plate and the lives plate (px)
+      controlsFontSize: "13px",
+      controlsHintTouch: "◀ ▶ move · ⏸ pause · 🔊 sound",
+    },
+
+    // On-screen buttons for touch devices (desktop keeps the keyboard).
+    mobileButtons: {
+      fontSize: "22px",
+      paddingX: 8,
+      paddingY: 4,
+      gap: 8, // space between the pause and sound buttons (px)
+      marginRight: 12, // distance from the right edge (px)
+      marginTop: 10, // distance from the top edge (px)
+      depth: 22, // above the pause overlay so the game can be resumed
+      pauseIcon: "⏸",
+      playIcon: "▶",
+      soundOnIcon: "🔊",
+      soundOffIcon: "🔇",
+      backgroundColor: "rgba(15, 23, 42, 0.55)",
+      color: "#f8fafc",
+    },
 
     // Pause overlay
     pauseOverlayAlpha: 0.6, // dimming of the pause overlay
@@ -244,6 +271,7 @@ export const GAME_CONFIG = {
     pauseTitleColor: "#ffffff",
     pauseTitleYOffset: -40, // relative to screen center (px)
     pauseHint: "Press Esc to continue",
+    pauseHintTouch: "Tap ▶ to continue",
     pauseHintFontSize: "20px",
     pauseHintColor: "#94a3b8",
     pauseHintYOffset: 20, // relative to screen center (px)

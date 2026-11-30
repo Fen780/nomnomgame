@@ -2,6 +2,11 @@ import Phaser from "phaser";
 import { GAME_CONFIG } from "./gameConfig";
 import { pickItem, pickReachableSpawnX } from "./items";
 import { sfx } from "./sounds";
+import {
+  resetTouchInput,
+  setTouchControlsVisible,
+  touchInput,
+} from "./touchInput";
 import type { FallingItem, ItemKind } from "./types";
 import appleUrl from "../../assets/apple.svg?url&no-inline";
 import backgroundCosmosUrl from "../../assets/background-cosmos.svg?url&no-inline";
@@ -75,6 +80,12 @@ export class GameScene extends Phaser.Scene {
   private phaseWarningShown = false;
   private phaseWarning: Phaser.GameObjects.Text | null = null;
   private pointerTargetX: number | null = null;
+  private isTouchDevice = false;
+  private controlsHint!: Phaser.GameObjects.Text;
+  private pauseButton!: Phaser.GameObjects.Text;
+  private soundButton!: Phaser.GameObjects.Text;
+  private gameOverLayer: Phaser.GameObjects.Container | null = null;
+  private gameOverOverlay: Phaser.GameObjects.Rectangle | null = null;
   private pauseOverlay!: Phaser.GameObjects.Rectangle;
   private pauseTitle!: Phaser.GameObjects.Text;
   private pauseHint!: Phaser.GameObjects.Text;
@@ -136,6 +147,12 @@ export class GameScene extends Phaser.Scene {
     this.phaseWarningShown = false;
     this.phaseWarning = null;
     this.pointerTargetX = null;
+    this.isTouchDevice =
+      window.matchMedia("(pointer: coarse)").matches ||
+      navigator.maxTouchPoints > 0;
+    resetTouchInput();
+    this.gameOverLayer = null;
+    this.gameOverOverlay = null;
     this.lowLivesTween = null;
     this.hudComboSlotWidth = 0;
     this.lastPowerUpText = "";
@@ -240,7 +257,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(1, 0.5)
       .setDepth(ui.hudDepth + 1);
 
-    this.add
+    this.controlsHint = this.add
       .text(width / 2, height - ui.controlsYFromBottom, ui.controlsHint, {
         fontFamily: ui.fontFamily,
         fontSize: ui.controlsFontSize,
@@ -304,7 +321,47 @@ export class GameScene extends Phaser.Scene {
       .setDepth(ui.hudDepth + 1)
       .setVisible(false);
 
-    this.updateHud();
+    // Phone-only buttons: pause and sound. They sit above the pause overlay
+    // (see mobileButtons.depth) so the game can always be resumed.
+    const buttons = ui.mobileButtons;
+    this.pauseButton = this.add
+      .text(0, 0, buttons.pauseIcon, this.mobileButtonStyle())
+      .setOrigin(1, 0)
+      .setDepth(buttons.depth)
+      .setVisible(this.showMobileControls())
+      .setInteractive({ useHandCursor: true });
+    this.pauseButton.on(
+      "pointerdown",
+      (
+        _pointer: Phaser.Input.Pointer,
+        _localX: number,
+        _localY: number,
+        event: { stopPropagation: () => void },
+      ) => {
+        // Do not let a button tap start dragging the cat.
+        event.stopPropagation();
+        this.togglePause();
+      },
+    );
+
+    this.soundButton = this.add
+      .text(0, 0, this.soundIcon(), this.mobileButtonStyle())
+      .setOrigin(1, 0)
+      .setDepth(buttons.depth)
+      .setVisible(this.showMobileControls())
+      .setInteractive({ useHandCursor: true });
+    this.soundButton.on(
+      "pointerdown",
+      (
+        _pointer: Phaser.Input.Pointer,
+        _localX: number,
+        _localY: number,
+        event: { stopPropagation: () => void },
+      ) => {
+        event.stopPropagation();
+        this.toggleMute();
+      },
+    );
 
     if (!this.input.keyboard) {
       throw new Error("Keyboard input is unavailable.");
@@ -319,9 +376,19 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.on("keydown-ESC", () => this.togglePause());
     this.input.keyboard.on("keydown-M", () => this.toggleMute());
 
-    // Mouse / touch: the cat drifts toward the pointer.
-    this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
-      if (!this.gameOver && !this.paused) this.pointerTargetX = pointer.x;
+    // Mouse: the cat drifts toward the cursor (desktop, unchanged).
+    // Touch movement comes from the DOM arrow buttons (see touchInput.ts).
+    this.input.on("pointermove", this.handlePointerMove, this);
+
+    this.layoutScene();
+    resetTouchInput();
+    setTouchControlsVisible(true);
+
+    // Re-layout on rotation / browser chrome changes. Removed on shutdown so
+    // scene.restart() does not stack duplicate listeners.
+    this.scale.on("resize", this.layoutScene, this);
+    this.events.once("shutdown", () => {
+      this.scale.off("resize", this.layoutScene, this);
     });
   }
 
@@ -355,7 +422,8 @@ export class GameScene extends Phaser.Scene {
 
     this.movePlayer(seconds);
     this.moveItems(
-      fallSpeed * (this.slowdownMsLeft > 0 ? GAME_CONFIG.item.slowdownSpeedFactor : 1),
+      fallSpeed *
+        (this.slowdownMsLeft > 0 ? GAME_CONFIG.item.slowdownSpeedFactor : 1),
       seconds,
     );
 
@@ -370,14 +438,29 @@ export class GameScene extends Phaser.Scene {
     if (this.gameOver) return;
 
     this.paused = !this.paused;
+    setTouchControlsVisible(!this.paused);
+
     this.pauseOverlay.setVisible(this.paused);
     this.pauseTitle.setVisible(this.paused);
     this.pauseHint.setVisible(this.paused);
+    this.pauseHint.setText(
+      this.showMobileControls()
+        ? GAME_CONFIG.ui.pauseHintTouch
+        : GAME_CONFIG.ui.pauseHint,
+    );
+    this.fitTextToWidth(this.pauseHint);
+    this.pauseButton.setText(
+      this.paused
+        ? GAME_CONFIG.ui.mobileButtons.playIcon
+        : GAME_CONFIG.ui.mobileButtons.pauseIcon,
+    );
+    this.layoutMobileButtons();
   }
 
   private toggleMute(): void {
     const { ui } = GAME_CONFIG;
     const muted = sfx.toggleMute();
+    this.soundButton.setText(this.soundIcon());
     this.floatMessage(
       muted ? ui.soundOffMessage : ui.soundOnMessage,
       this.scale.width / 2,
@@ -426,6 +509,8 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(15);
 
+    if (this.phaseWarning) this.fitTextToWidth(this.phaseWarning);
+
     this.tweens.add({
       targets: this.phaseWarning,
       alpha: ui.phaseWarningMinAlpha,
@@ -446,7 +531,9 @@ export class GameScene extends Phaser.Scene {
 
     const { phases, ui } = GAME_CONFIG;
     this.background.setTexture(
-      next === 2 ? phases.phase2BackgroundTexture : phases.phase3BackgroundTexture,
+      next === 2
+        ? phases.phase2BackgroundTexture
+        : phases.phase3BackgroundTexture,
     );
     this.player.setTexture(
       next === 2
@@ -473,6 +560,8 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(15);
 
+    this.fitTextToWidth(banner);
+
     this.tweens.add({
       targets: banner,
       alpha: 0,
@@ -486,11 +575,19 @@ export class GameScene extends Phaser.Scene {
   private movePlayer(seconds: number): void {
     const { player } = GAME_CONFIG;
     let dx = 0;
-    if (this.cursors.left.isDown || this.wasd.left.isDown) dx -= 1;
-    if (this.cursors.right.isDown || this.wasd.right.isDown) dx += 1;
+    if (this.cursors.left.isDown || this.wasd.left.isDown || touchInput.left) {
+      dx -= 1;
+    }
+    if (
+      this.cursors.right.isDown ||
+      this.wasd.right.isDown ||
+      touchInput.right
+    ) {
+      dx += 1;
+    }
 
     if (dx !== 0) {
-      // Keyboard takes priority; the mouse target is dropped until it moves again.
+      // Keyboard or on-screen arrows take priority; the mouse target is dropped.
       this.pointerTargetX = null;
       this.player.x += dx * player.speed * seconds;
     } else if (this.pointerTargetX !== null) {
@@ -548,7 +645,11 @@ export class GameScene extends Phaser.Scene {
 
       if (distance <= player.halfWidth + item.radius) {
         this.removeItem(i);
-        this.onCatch(fallingItem.kind, fallingItem.sprite.x, fallingItem.sprite.y);
+        this.onCatch(
+          fallingItem.kind,
+          fallingItem.sprite.x,
+          fallingItem.sprite.y,
+        );
         continue;
       }
 
@@ -864,22 +965,18 @@ export class GameScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const { ui } = GAME_CONFIG;
 
-    this.add
-      .rectangle(
-        width / 2,
-        height / 2,
-        width,
-        height,
-        0x000000,
-        ui.overlayAlpha,
-      )
-      .setOrigin(0.5)
-      .setDepth(20);
+    // Everything on the game-over screen lives in one centered container, so a
+    // rotation can simply move the container instead of every label.
+    this.gameOverLayer = this.add.container(width / 2, height / 2).setDepth(20);
+    this.gameOverOverlay = this.add
+      .rectangle(0, 0, width, height, 0x000000, ui.overlayAlpha)
+      .setOrigin(0.5);
+    this.gameOverLayer.add(this.gameOverOverlay);
 
-    this.add
+    const titleText = this.add
       .text(
-        width / 2,
-        height / 2 + ui.gameOverTitleYOffset,
+        0,
+        ui.gameOverTitleYOffset,
         isRecord ? ui.gameOverRecordTitle : ui.gameOverTitle,
         {
           fontFamily: ui.fontFamily,
@@ -887,46 +984,40 @@ export class GameScene extends Phaser.Scene {
           color: isRecord ? ui.gameOverRecordTitleColor : ui.gameOverTitleColor,
         },
       )
-      .setOrigin(0.5)
-      .setDepth(21);
+      .setOrigin(0.5);
+    this.fitTextToWidth(titleText);
+    this.gameOverLayer.add(titleText);
 
-    this.add
-      .text(width / 2, height / 2, reason, {
+    const reasonText = this.add
+      .text(0, 0, reason, {
         fontFamily: ui.fontFamily,
         fontSize: ui.gameOverReasonFontSize,
         color: ui.gameOverReasonColor,
       })
-      .setOrigin(0.5)
-      .setDepth(21);
+      .setOrigin(0.5);
+    this.fitTextToWidth(reasonText);
+    this.gameOverLayer.add(reasonText);
 
-    this.add
-      .text(
-        width / 2,
-        height / 2 + ui.gameOverScoreYOffset,
-        `${ui.scoreLabel}${this.score}`,
-        {
-          fontFamily: ui.fontFamily,
-          fontSize: ui.gameOverScoreFontSize,
-          color: ui.gameOverScoreColor,
-        },
-      )
-      .setOrigin(0.5)
-      .setDepth(21);
+    const scoreText = this.add
+      .text(0, ui.gameOverScoreYOffset, `${ui.scoreLabel}${this.score}`, {
+        fontFamily: ui.fontFamily,
+        fontSize: ui.gameOverScoreFontSize,
+        color: ui.gameOverScoreColor,
+      })
+      .setOrigin(0.5);
+    this.fitTextToWidth(scoreText);
+    this.gameOverLayer.add(scoreText);
 
     const bestText = this.add
-      .text(
-        width / 2,
-        height / 2 + ui.gameOverBestYOffset,
-        `${ui.bestLabel}${this.best}`,
-        {
-          fontFamily: ui.fontFamily,
-          fontSize: ui.gameOverBestFontSize,
-          color: ui.gameOverBestColor,
-          fontStyle: ui.gameOverBestFontStyle,
-        },
-      )
-      .setOrigin(0.5)
-      .setDepth(21);
+      .text(0, ui.gameOverBestYOffset, `${ui.bestLabel}${this.best}`, {
+        fontFamily: ui.fontFamily,
+        fontSize: ui.gameOverBestFontSize,
+        color: ui.gameOverBestColor,
+        fontStyle: ui.gameOverBestFontStyle,
+      })
+      .setOrigin(0.5);
+    this.fitTextToWidth(bestText);
+    this.gameOverLayer.add(bestText);
 
     if (isRecord) {
       this.tweens.add({
@@ -939,14 +1030,17 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    this.add
-      .text(width / 2, height / 2 + ui.restartHintYOffset, ui.restartHint, {
+    const restartText = this.add
+      .text(0, ui.restartHintYOffset, ui.restartHint, {
         fontFamily: ui.fontFamily,
         fontSize: ui.restartHintFontSize,
         color: ui.restartHintColor,
       })
-      .setOrigin(0.5)
-      .setDepth(21);
+      .setOrigin(0.5);
+    this.fitTextToWidth(restartText);
+    this.gameOverLayer.add(restartText);
+
+    setTouchControlsVisible(false);
 
     if (this.input.keyboard) {
       this.input.keyboard.once("keydown-R", () => this.scene.restart());
@@ -959,19 +1053,27 @@ export class GameScene extends Phaser.Scene {
     this.scoreText.setText(`${ui.scoreLabel}${this.score}`);
     this.bestText.setText(`${ui.bestLabel}${this.best}`);
 
-    const heart = this.currentHeart();
-    // Measure the plate with a full row of hearts before writing the real
-    // text, so the plate keeps a stable size while hearts are being lost.
-    this.layoutLivesPlate(heart);
-
-    const hearts = heart.repeat(Math.max(0, this.lives)) || ui.deadEmoji;
-    this.livesText.setText(`${ui.livesLabel}${hearts}`);
-    this.updateLowLivesPulse();
-
     this.comboText.setText(`🔥 x${this.comboMultiplier}`);
     this.comboText.setVisible(this.comboMultiplier > 1);
 
+    // On narrow screens the lives plate sits under the score plate, so the
+    // score plate has to be measured first.
     this.layoutHudPlate();
+
+    const heart = this.currentHeart();
+    // Measure the plate with its widest state before writing the real text,
+    // so the plate keeps a stable size while hearts are being lost.
+    this.layoutLivesPlate(heart);
+
+    const hearts = heart.repeat(Math.max(0, this.lives)) || ui.deadEmoji;
+    this.livesText.setText(
+      this.isNarrow()
+        ? `${ui.livesLabel}${
+            this.lives > 0 ? `${heart}×${this.lives}` : ui.deadEmoji
+          }`
+        : `${ui.livesLabel}${hearts}`,
+    );
+    this.updateLowLivesPulse();
     this.updatePowerUpHud();
   }
 
@@ -986,15 +1088,21 @@ export class GameScene extends Phaser.Scene {
   private layoutLivesPlate(heart: string): void {
     const { ui, scoring } = GAME_CONFIG;
     const plate = ui.livesPlate;
+    const narrow = this.isNarrow();
 
-    // Measure with a full row of hearts so the plate does not resize.
+    // Measure with the widest state so the plate does not resize during play.
     this.livesText.setText(
-      `${ui.livesLabel}${heart.repeat(scoring.startLives)}`,
+      narrow
+        ? `${ui.livesLabel}${heart}×${scoring.startLives}`
+        : `${ui.livesLabel}${heart.repeat(scoring.startLives)}`,
     );
     const plateWidth = this.livesText.width + plate.paddingX * 2;
     const plateHeight = this.livesText.height + plate.paddingY * 2;
-    const plateX = this.scale.width - plate.marginRight - plateWidth;
-    const plateY = ui.hudY - plate.paddingY;
+    const plateX = this.scale.width - this.livesMarginRight() - plateWidth;
+    // A narrow phone has no room for the lives next to the score plate.
+    const plateY = narrow
+      ? this.hudPlate.y + this.hudPlate.height + ui.mobile.livesGapY
+      : ui.hudY - plate.paddingY;
 
     this.livesPlate
       .setSize(plateWidth, plateHeight)
@@ -1031,7 +1139,11 @@ export class GameScene extends Phaser.Scene {
     const { ui, combo } = GAME_CONFIG;
     const plate = ui.hudPlate;
 
-    const comboRight = combo.comboTextOffsetX + this.hudComboSlotWidth;
+    // The combo label moves closer to the score on a narrow phone screen.
+    const comboOffset = this.isNarrow()
+      ? combo.comboTextOffsetXNarrow
+      : combo.comboTextOffsetX;
+    const comboRight = comboOffset + this.hudComboSlotWidth;
     const contentWidth = Math.max(
       this.scoreText.width,
       this.bestText.width,
@@ -1051,7 +1163,7 @@ export class GameScene extends Phaser.Scene {
     this.scoreText.setPosition(ui.scoreX, ui.hudY);
     this.bestText.setPosition(ui.scoreX, ui.hudY + ui.bestYOffset);
     this.comboText.setPosition(
-      ui.scoreX + combo.comboTextOffsetX,
+      ui.scoreX + comboOffset,
       ui.hudY + (this.scoreText.height - this.comboText.height) / 2,
     );
   }
@@ -1093,7 +1205,7 @@ export class GameScene extends Phaser.Scene {
 
     const width = this.powerUpText.width + plate.paddingX * 2;
     const height = this.powerUpText.height + plate.paddingY * 2;
-    const x = this.scale.width - ui.livesPlate.marginRight - width;
+    const x = this.scale.width - this.livesMarginRight() - width;
     const y = this.livesPlate.y + this.livesPlate.height + ui.powerUps.gapY;
 
     this.powerUpPlate.setSize(width, height).setPosition(x, y);
@@ -1122,6 +1234,143 @@ export class GameScene extends Phaser.Scene {
         .setScale(1 + pulse * shieldAura.pulseScale)
         .setAlpha(shieldAura.minAlpha + pulse * shieldAura.pulseAlpha);
     }
+  }
+
+  /** Shrinks a centered label that would otherwise overflow a narrow screen. */
+  private fitTextToWidth(text: Phaser.GameObjects.Text, padding = 24): void {
+    const maxWidth = Math.max(1, this.scale.width - padding);
+    text.setScale(Math.min(1, maxWidth / Math.max(1, text.width)));
+  }
+
+  /** True on narrow phone screens where the HUD switches to a compact layout. */
+  private isNarrow(): boolean {
+    return this.scale.width < GAME_CONFIG.ui.mobile.breakpointWidth;
+  }
+
+  /** On-screen pause / sound buttons are useful on touch and narrow screens. */
+  private showMobileControls(): boolean {
+    return this.isTouchDevice || this.isNarrow();
+  }
+
+  /** Text style shared by the on-screen pause and sound buttons. */
+  private mobileButtonStyle() {
+    const buttons = GAME_CONFIG.ui.mobileButtons;
+    return {
+      fontFamily: GAME_CONFIG.ui.fontFamily,
+      fontSize: buttons.fontSize,
+      color: buttons.color,
+      backgroundColor: buttons.backgroundColor,
+      padding: { x: buttons.paddingX, y: buttons.paddingY },
+    };
+  }
+
+  private soundIcon(): string {
+    const buttons = GAME_CONFIG.ui.mobileButtons;
+    return sfx.isMuted() ? buttons.soundOffIcon : buttons.soundOnIcon;
+  }
+
+  /** Width of the touch buttons, reserved so the lives plate never overlaps them. */
+  private mobileButtonsWidth(): number {
+    if (!this.showMobileControls() || !this.pauseButton) return 0;
+    return (
+      this.pauseButton.width +
+      GAME_CONFIG.ui.mobileButtons.gap +
+      this.soundButton.width
+    );
+  }
+
+  private livesMarginRight(): number {
+    return GAME_CONFIG.ui.livesPlate.marginRight + this.mobileButtonsWidth();
+  }
+
+  /**
+   * One place that repositions everything that depends on the canvas size.
+   * Called on create and on every scale RESIZE (rotation, browser chrome).
+   */
+  private layoutScene(): void {
+    const { width, height } = this.scale;
+    const { player } = GAME_CONFIG;
+
+    this.background
+      .setDisplaySize(width, height)
+      .setPosition(width / 2, height / 2);
+
+    this.player.setY(height - player.yFromBottom);
+    this.player.x = Phaser.Math.Clamp(
+      this.player.x,
+      player.halfWidth,
+      width - player.halfWidth,
+    );
+
+    this.layoutControlsHint();
+    this.layoutPauseOverlay();
+    this.layoutMobileButtons();
+    this.updateHud();
+
+    if (this.gameOverLayer) {
+      this.gameOverLayer.setPosition(width / 2, height / 2);
+      this.gameOverOverlay?.setSize(width, height);
+    }
+  }
+
+  private layoutControlsHint(): void {
+    const { ui } = GAME_CONFIG;
+    const compact = this.isNarrow() || this.scale.width < 520;
+    const hint = this.isTouchDevice
+      ? ui.mobile.controlsHintTouch
+      : compact
+        ? ui.controlsHintCompact
+        : ui.controlsHint;
+
+    this.controlsHint
+      .setText(hint)
+      .setFontSize(
+        this.isTouchDevice || compact
+          ? ui.mobile.controlsFontSize
+          : ui.controlsFontSize,
+      )
+      .setPosition(
+        this.scale.width / 2,
+        this.scale.height - ui.controlsYFromBottom,
+      );
+  }
+
+  private layoutPauseOverlay(): void {
+    const { width, height } = this.scale;
+    const { ui } = GAME_CONFIG;
+
+    this.pauseOverlay.setSize(width, height).setPosition(width / 2, height / 2);
+    this.pauseTitle.setPosition(width / 2, height / 2 + ui.pauseTitleYOffset);
+    this.pauseHint
+      .setText(this.showMobileControls() ? ui.pauseHintTouch : ui.pauseHint)
+      .setPosition(width / 2, height / 2 + ui.pauseHintYOffset);
+
+    this.fitTextToWidth(this.pauseTitle);
+    this.fitTextToWidth(this.pauseHint);
+  }
+
+  private layoutMobileButtons(): void {
+    if (!this.pauseButton) return;
+
+    const { mobileButtons } = GAME_CONFIG.ui;
+    const visible = this.showMobileControls();
+    this.pauseButton.setVisible(visible);
+    this.soundButton.setVisible(visible);
+    if (!visible) return;
+
+    const y = mobileButtons.marginTop;
+    const right = this.scale.width - mobileButtons.marginRight;
+    this.pauseButton.setPosition(right, y);
+    this.soundButton.setPosition(
+      right - this.pauseButton.width - mobileButtons.gap,
+      y,
+    );
+  }
+
+  /** Mouse hover still moves the cat on desktop; touch uses the DOM arrows. */
+  private handlePointerMove(pointer: Phaser.Input.Pointer): void {
+    if (this.gameOver || this.paused) return;
+    if (!pointer.wasTouch) this.pointerTargetX = pointer.x;
   }
 
   private loadBest(): number {
