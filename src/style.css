@@ -7,8 +7,8 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #f8fafc;
-  background: #111827;
+  color: #fff0ce;
+  background: #231b2c;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -27,23 +27,550 @@ body,
 
 body {
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 #app {
   display: grid;
   place-items: center;
   padding: 16px;
+  background: radial-gradient(#57405a 1px, transparent 1.5px) center / 9px 9px,
+    radial-gradient(ellipse, #3b2a43, #201929 75%);
 }
 
 #game {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
   width: min(100%, 640px);
   height: min(100%, 480px);
   min-height: 320px;
-  border-radius: 12px;
+  border-radius: 4px;
   overflow: hidden;
-  box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+  box-shadow: 0 0 0 3px #120f19, 6px 8px 0 #120f19, 0 0 48px rgb(0 0 0 / 35%);
+  /* Mobile: no scrolling, pinch-zoom or tap highlight on the playfield. */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 canvas {
   display: block;
+  touch-action: none;
+}
+
+#game [hidden] {
+  display: none;
+}
+
+.arcade-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  overflow: auto;
+  padding: 14px;
+  touch-action: pan-y;
+  background: rgb(22 16 31 / 78%);
+}
+
+.arcade-menu {
+  background: radial-gradient(#9a656c 1px, transparent 1.6px) center / 8px 8px,
+    repeating-conic-gradient(from -5deg at 88% 20%, #4a324d 0deg 16deg, #37273f 16deg 32deg);
+}
+
+.arcade-card {
+  width: min(100%, 480px);
+  margin: auto;
+  padding: clamp(16px, 5cqw, 32px);
+  color: #231b2c;
+  background: #fff0ce;
+  border: 3px solid #160f1e;
+  box-shadow: 6px 6px 0 #160f1e;
+}
+
+.arcade-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  color: #fff0ce;
+  background: #52334d;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transform: skewX(-7deg);
+}
+
+.arcade-card :is(h1, h2) {
+  margin: 6px 0;
+  font-family: Impact, "Arial Black", system-ui, sans-serif;
+  font-size: clamp(31px, 10cqw, 68px);
+  font-weight: 950;
+  line-height: 1;
+  letter-spacing: -.045em;
+  text-transform: uppercase;
+}
+
+.arcade-card h2 {
+  font-size: clamp(28px, 7cqw, 49px);
+}
+
+.arcade-card h1 em {
+  color: #b13740;
+  text-shadow: 2px 2px #ffc857;
+}
+
+.arcade-card p {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.arcade-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.arcade-choices button {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  min-height: 42px;
+  color: #231b2c;
+  background: #ffc857;
+  border: 2px solid #231b2c;
+  box-shadow: 3px 3px #231b2c;
+  cursor: pointer;
+  font: 800 15px/1.1 system-ui, sans-serif;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.arcade-choices button + button {
+  background: #9ed4c7;
+}
+
+.arcade-choices button:hover {
+  background: #ff9d78;
+}
+
+.arcade-choices small,
+.choice-number {
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+.choice-number {
+  font-family: ui-monospace, monospace;
+  font-weight: 900;
+}
+
+:is(.arcade-choices, .hud-actions, #touch-controls) button:focus-visible,
+.shop-catalog:focus-visible {
+  outline: 3px solid #ad3443;
+  outline-offset: 3px;
+}
+
+#shop-open {
+  background: #f1adbf;
+}
+
+#shop-open:hover {
+  background: #ff9d78;
+}
+
+#arcade-shop {
+  overflow: hidden;
+}
+
+#arcade-shop .arcade-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+}
+
+.shop-catalog {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 6px;
+  margin: 0 -6px 8px;
+}
+
+.shop-header,
+#shop-storage-warning,
+.shop-actions {
+  flex-shrink: 0;
+}
+
+.shop-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+
+.shop-header .shop-balance {
+  margin: 0;
+  padding: 5px 8px;
+  background: #ffc857;
+  border: 2px solid #231b2c;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+#shop-storage-warning {
+  padding: 6px 8px;
+  color: #542834;
+  background: #ffe0d1;
+  border-left: 3px solid #ad3443;
+  font-size: 12px;
+}
+
+.shop-skins {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-skins li {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  background: #f7dabc;
+  border: 2px solid #231b2c;
+  text-align: center;
+}
+
+.shop-skins img {
+  display: block;
+  width: min(100%, 64px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.shop-skins li strong,
+.shop-price {
+  display: block;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.shop-price {
+  margin-top: 2px;
+}
+
+.shop-skins button {
+  width: 100%;
+  padding-inline: 4px;
+  place-items: center;
+  font-size: 13px;
+}
+
+.shop-skins button:disabled {
+  color: #554653;
+  background: #e3d1c5;
+  box-shadow: none;
+  cursor: default;
+}
+
+.shop-skins button[data-selected="true"] {
+  color: #231b2c;
+  background: #9ed4c7;
+}
+
+.shop-actions {
+  grid-template-columns: max-content;
+}
+
+@container (max-width: 360px) {
+  .shop-skins {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-skins li {
+    grid-template: auto / 42px minmax(0, 1fr) 78px;
+    align-items: center;
+    justify-items: stretch;
+    text-align: left;
+  }
+}
+
+.arcade-hud {
+  position: absolute;
+  inset: 6px 8px auto;
+  z-index: 1;
+  color: #fff0ce;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-strip,
+.hud-boss {
+  background: #231b2c;
+  border: 1px solid #af8894;
+  box-shadow: 2px 2px #160f1e;
+}
+
+#hud-coins { color: #ffdf87; }
+
+.hud-strip {
+  display: grid;
+  grid-template: "score lives buffs actions" minmax(36px, auto) / minmax(0, 1fr) 112px 156px auto;
+  align-items: center;
+  gap: 0 9px;
+  padding: 3px 6px;
+}
+
+.hud-score {
+  grid-area: score;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 5px;
+  line-height: 1;
+}
+
+.hud-kicker,
+.hud-caption {
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+#hud-score {
+  font-size: 24px;
+  font-weight: 950;
+}
+
+#hud-combo {
+  color: #ffc857;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.hud-totals {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.hud-best { color: #efb5aa; }
+
+.hud-lives {
+  grid-area: lives;
+}
+
+.hud-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.hud-life-bar {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.hud-life-bar i {
+  height: 6px;
+  background: #513747;
+  transform: skewX(-10deg);
+}
+
+.hud-life-bar .filled {
+  background: #ff826d;
+}
+
+.hud-lives[data-low="true"] {
+  color: #ffac97;
+}
+
+.hud-buffs {
+  grid-area: buffs;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: end;
+}
+
+.hud-buff {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.hud-buff img {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.hud-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 4px;
+}
+
+.hud-actions button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #fff0ce;
+  background: #513747;
+  border: 1px solid #af8894;
+  font: 900 19px/1 system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.hud-actions button:hover {
+  background: #714760;
+}
+
+.hud-boss {
+  padding: 3px 7px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+#hud-boss-label {
+  color: #ffdf87;
+  text-transform: none;
+}
+
+@container (max-width: 500px) {
+  .hud-strip {
+    grid-template: "score score actions" minmax(34px, auto) "lives buffs buffs" 23px / minmax(68px, 112px) minmax(0, 1fr) auto;
+  }
+}
+
+@container (max-width: 350px) {
+  .arcade-menu .arcade-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 350px) {
+  .arcade-card { padding: 12px 16px; }
+  .arcade-card :is(h1, h2) { font-size: clamp(26px, 8cqw, 42px); }
+  .arcade-card p { margin-bottom: 8px; }
+}
+
+/*
+ * Phones and tablets: the game fills the whole screen instead of sitting in a
+ * small 640×480 window. Desktop keeps the compact centered frame above.
+ */
+@media (max-width: 768px), (pointer: coarse) {
+  #app {
+    padding: 0;
+  }
+
+  #game {
+    width: 100vw;
+    height: 100vh; /* fallback for older browsers */
+    height: 100dvh; /* follows the visible viewport on mobile */
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/*
+ * Phone landscape: cap the playfield width (aspect ≤ 1.6) so the cat does not
+ * have to run across the whole screen. The field stays centered, with dark
+ * side bars. Portrait keeps the full screen.
+ */
+@media (max-width: 768px) and (orientation: landscape),
+  (pointer: coarse) and (orientation: landscape) {
+  #game {
+    width: min(100vw, 160dvh);
+  }
+}
+
+/*
+ * On-screen movement arrows. They are DOM elements (not Phaser objects) so in
+ * landscape they can sit in the dark side bars outside the capped playfield,
+ * right at the screen edges where thumbs rest.
+ */
+#touch-controls {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  #touch-controls {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: block;
+    pointer-events: none;
+  }
+}
+
+/* Beats the media query above when the game is paused or over. */
+#touch-controls[hidden] {
+  display: none;
+}
+
+.touch-arrow {
+  position: absolute;
+  top: 62%; /* thumb zone in portrait */
+  transform: translateY(-50%);
+  pointer-events: auto;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 42px;
+  line-height: 1;
+  color: #fff0ce;
+  background: rgb(35 27 44 / 77%);
+  border: 1px solid #af8894;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.touch-arrow.is-pressed {
+  background: #513747;
+}
+
+.touch-arrow--left {
+  left: max(12px, env(safe-area-inset-left));
+}
+
+.touch-arrow--right {
+  right: max(12px, env(safe-area-inset-right));
+}
+
+/* Landscape: slightly lower so the buttons clear the cat's row. */
+@media (orientation: landscape) {
+  .touch-arrow {
+    top: 58%;
+  }
 }
