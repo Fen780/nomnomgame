@@ -2,14 +2,120 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111827" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#231b2c" />
+    <link rel="icon" type="image/svg+xml" href="/assets/cat.svg" />
     <title>Hungry Cat</title>
   </head>
   <body>
     <main id="app">
-      <div id="game"></div>
+      <div id="game">
+        <header id="game-hud" class="arcade-hud" aria-label="Игровая панель" hidden>
+          <div class="hud-strip">
+            <div class="hud-score">
+              <span class="hud-kicker">Очки</span>
+              <strong id="hud-score">0</strong>
+              <span id="hud-combo" hidden></span>
+              <div class="hud-totals">
+                <span id="hud-best" class="hud-best"></span>
+                <span id="hud-coins"></span>
+              </div>
+            </div>
+            <div class="hud-lives">
+              <div class="hud-caption"><span>Жизни</span><span id="hud-lives"></span></div>
+              <div id="hud-life-bar" class="hud-life-bar" aria-hidden="true"></div>
+            </div>
+            <div class="hud-buffs" aria-label="Бонусы">
+              <span id="hud-shield" class="hud-buff" title="Щит"></span>
+              <span id="hud-magnet" class="hud-buff" title="Магнит"></span>
+              <span id="hud-slowdown" class="hud-buff" title="Замедление"></span>
+              <span id="hud-blaster" class="hud-buff" title="Автострельба"></span>
+            </div>
+            <div class="hud-actions">
+              <button id="hud-pause" type="button" aria-label="Пауза" title="Пауза (Esc)">Ⅱ</button>
+              <button id="hud-sound" type="button" aria-label="Звук" title="Звук (M)" aria-pressed="true">♪</button>
+            </div>
+          </div>
+          <div id="hud-boss" class="hud-boss hud-caption" hidden>
+            <span id="hud-boss-name"></span><span id="hud-boss-label"></span>
+          </div>
+        </header>
+
+        <div id="arcade-menu" class="arcade-overlay arcade-menu" hidden>
+          <section class="arcade-card" aria-labelledby="menu-title">
+            <span class="arcade-tag">Три мира. Один кот.</span>
+            <h1 id="menu-title">Hungry <em>Cat!</em></h1>
+            <p>Лови еду, собирай комбо и береги жизни.</p>
+            <div class="arcade-choices">
+              <button id="menu-play" type="button">
+                <span class="choice-number" aria-hidden="true">01</span>
+                <strong>Играть</strong><small>Лови еду и побей свой рекорд.</small>
+              </button>
+              <button id="shop-open" type="button" aria-haspopup="dialog">
+                <span class="choice-number" aria-hidden="true">02</span>
+                <strong>Магазин</strong><small>Покупай и выбирай облики кота.</small>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div id="arcade-shop" class="arcade-overlay arcade-menu" role="dialog" aria-modal="true" aria-labelledby="shop-title" hidden>
+          <section class="arcade-card">
+            <header class="shop-header">
+              <div>
+                <span class="arcade-tag">Облики кота</span>
+                <h2 id="shop-title">Магазин</h2>
+              </div>
+              <p class="shop-balance" aria-live="polite">Монеты: <strong id="shop-balance">0</strong></p>
+            </header>
+            <p id="shop-storage-warning" role="status" hidden>Сохранение недоступно. Монеты и облики сохранятся только до перезагрузки страницы.</p>
+            <div class="shop-catalog" id="shop-catalog" tabindex="0" role="region" aria-label="Каталог обликов">
+              <ul id="shop-skins" class="shop-skins arcade-choices"></ul>
+            </div>
+            <div class="arcade-choices shop-actions">
+              <button id="shop-back" type="button">В меню</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="arcade-dialog" class="arcade-overlay" role="dialog" aria-modal="true" aria-labelledby="arcade-dialog-title" aria-describedby="arcade-dialog-summary" hidden>
+          <section class="arcade-card">
+            <span id="arcade-dialog-tag" class="arcade-tag"></span>
+            <h2 id="arcade-dialog-title"></h2>
+            <p id="arcade-dialog-summary"></p>
+            <div class="arcade-choices">
+              <button id="arcade-primary" type="button"></button>
+              <button id="arcade-back" type="button">В меню</button>
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
+    <!--
+      Movement arrows live outside the Phaser canvas so that in phone
+      landscape they can sit in the dark side bars, close to the screen edges.
+    -->
+    <div id="touch-controls" hidden>
+      <button
+        class="touch-arrow touch-arrow--left"
+        type="button"
+        data-side="left"
+        aria-label="Влево"
+      >
+        ◀
+      </button>
+      <button
+        class="touch-arrow touch-arrow--right"
+        type="button"
+        data-side="right"
+        aria-label="Вправо"
+      >
+        ▶
+      </button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

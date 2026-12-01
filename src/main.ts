@@ -1,4 +1,6 @@
-import './style.css';
-import { createGame } from './game/config';
+import "./style.css";
+import { createGame } from "./game/config";
+import { setupTouchControls } from "./game/touchInput";
 
-createGame('game');
+setupTouchControls();
+createGame("game");
