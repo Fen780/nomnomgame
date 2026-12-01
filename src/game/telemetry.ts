@@ -142,6 +142,13 @@ function flatten(
   return result;
 }
 
+/** Dev builds always log; the built bundle logs with `?telemetry_debug=1`. */
+const DEBUG =
+  import.meta.env.DEV ||
+  new URLSearchParams(window.location.search).get("telemetry_debug") === "1";
+
+let missingCounterWarned = false;
+
 /**
  * Sends one Metrica goal. Call it exactly once per state transition: the
  * function does not deduplicate repeated calls.
@@ -163,6 +170,17 @@ export function track(
   if (currentRunId) payload.run_id = currentRunId;
 
   const flat = flatten(payload);
-  if (import.meta.env.DEV) console.debug("[telemetry]", event, flat);
-  window.ym?.(COUNTER_ID, "reachGoal", event, flat);
+  if (DEBUG) console.debug("[telemetry]", event, flat);
+  const send = window.ym;
+  if (typeof send !== "function") {
+    if (!missingCounterWarned) {
+      missingCounterWarned = true;
+      console.warn(
+        `[telemetry] window.ym is missing, goal "${event}" was not sent. ` +
+          "The Metrica snippet is blocked or not installed.",
+      );
+    }
+    return;
+  }
+  send(COUNTER_ID, "reachGoal", event, flat);
 }

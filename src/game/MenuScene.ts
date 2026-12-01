@@ -107,7 +107,9 @@ export class MenuScene extends Phaser.Scene {
           if (!owned) {
             track("skin_purchased", {
               skin_id: id,
-              price,
+              // Metrica reads `price` as the goal revenue, so the price needs
+              // its own parameter name to reach the "Параметры целей" report.
+              skin_price: price,
               coins_before: coinsBefore,
               coins_after: getShopProfile().coins,
             });
