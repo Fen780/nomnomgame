@@ -1,7 +1,14 @@
 import Phaser from "phaser";
 import { element, menu, showScreen } from "./arcadeScreens";
-import { buySkin, equipSkin, getShopProfile, SKIN_CATALOG, type SkinId } from "./profile";
+import {
+  buySkin,
+  equipSkin,
+  getShopProfile,
+  SKIN_CATALOG,
+  type SkinId,
+} from "./profile";
 import { sfx } from "./sounds";
+import { track } from "./telemetry";
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -61,49 +68,91 @@ export class MenuScene extends Phaser.Scene {
       showScreen(menu, shopOpen);
     }
 
-    shopOpen.addEventListener("click", () => {
-      if (leaving || !shop.hidden) return;
-      renderShop();
-      menu.inert = true;
-      menu.hidden = true;
-      showScreen(shop, shopBack);
-      catalog.scrollTop = 0;
-    }, options);
+    shopOpen.addEventListener(
+      "click",
+      () => {
+        if (leaving || !shop.hidden) return;
+        renderShop();
+        const { coins, unlocked, equipped } = getShopProfile();
+        const affordable = skins
+          .filter(({ id, price }) => !unlocked.includes(id) && coins >= price)
+          .map(({ id }) => id);
+        track("shop_opened", {
+          coins_balance: coins,
+          affordable_count: affordable.length,
+          affordable_skins: affordable.join(","),
+          owned_count: unlocked.length,
+          equipped_skin: equipped,
+        });
+        menu.inert = true;
+        menu.hidden = true;
+        showScreen(shop, shopBack);
+        catalog.scrollTop = 0;
+      },
+      options,
+    );
     shopBack.addEventListener("click", closeShop, options);
 
-    for (const { id, button } of skins) {
-      button.addEventListener("click", (event) => {
-        // A second click in the same gesture must not equip a newly purchased skin.
-        if (event.detail > 1) return;
-        const owned = getShopProfile().unlocked.includes(id);
-        const changed = owned ? equipSkin(id) : buySkin(id);
-        if (!changed) return;
-        renderShop();
-        if (button.disabled) shopBack.focus();
-      }, options);
+    for (const { id, button, price } of skins) {
+      button.addEventListener(
+        "click",
+        (event) => {
+          // A second click in the same gesture must not equip a newly purchased skin.
+          if (event.detail > 1) return;
+          const profile = getShopProfile();
+          const owned = profile.unlocked.includes(id);
+          const coinsBefore = profile.coins;
+          const changed = owned ? equipSkin(id) : buySkin(id);
+          if (!changed) return;
+          if (!owned) {
+            track("skin_purchased", {
+              skin_id: id,
+              price,
+              coins_before: coinsBefore,
+              coins_after: getShopProfile().coins,
+            });
+          }
+          renderShop();
+          if (button.disabled) shopBack.focus();
+        },
+        options,
+      );
     }
 
-    shop.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeShop();
-      } else if (event.key === "Tab") {
-        if (document.activeElement === (event.shiftKey ? catalog : shopBack)) {
+    shop.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") {
           event.preventDefault();
-          (event.shiftKey ? shopBack : catalog).focus();
+          closeShop();
+        } else if (event.key === "Tab") {
+          if (
+            document.activeElement === (event.shiftKey ? catalog : shopBack)
+          ) {
+            event.preventDefault();
+            (event.shiftKey ? shopBack : catalog).focus();
+          }
+        } else if (
+          event.repeat &&
+          (event.key === "Enter" || event.key === " ")
+        ) {
+          event.preventDefault();
         }
-      } else if (event.repeat && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault();
-      }
-    }, options);
+      },
+      options,
+    );
 
-    play.addEventListener("click", () => {
-      if (leaving || !shop.hidden) return;
-      leaving = true;
-      menu.inert = true;
-      sfx.unlock();
-      this.scene.start("GameScene");
-    }, options);
+    play.addEventListener(
+      "click",
+      () => {
+        if (leaving || !shop.hidden) return;
+        leaving = true;
+        menu.inert = true;
+        sfx.unlock();
+        this.scene.start("GameScene", { runSource: "menu_play" });
+      },
+      options,
+    );
 
     this.events.once("shutdown", () => {
       listeners.abort();

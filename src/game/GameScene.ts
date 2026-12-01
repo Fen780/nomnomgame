@@ -25,6 +25,13 @@ import {
 } from "./profile";
 import { sfx } from "./sounds";
 import {
+  beginRun,
+  endRun,
+  track,
+  type DamageSource,
+  type RunSource,
+} from "./telemetry";
+import {
   resetTouchInput,
   setTouchControlsVisible,
   touchInput,
@@ -106,6 +113,8 @@ export class GameScene extends Phaser.Scene {
   private fight: BossFight | null = null;
   private fightHudBottom = 0;
   private feedback = new Set<Phaser.GameObjects.GameObject>();
+  private encountersStarted = 0;
+  private lastDamageSource: DamageSource | null = null;
 
   constructor() {
     super("GameScene");
@@ -149,8 +158,15 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  create(): void {
+  create(data?: object): void {
     const { width, height } = this.scale;
+    const runSource =
+      (data as { runSource?: RunSource } | undefined)?.runSource ?? "menu_play";
+    const run = beginRun();
+    track("run_started", {
+      source: runSource,
+      previous_run_id: run.previousRunId ?? "",
+    });
     this.items = [];
     this.score = 0;
     this.best = this.loadBest();
@@ -167,6 +183,8 @@ export class GameScene extends Phaser.Scene {
     this.paused = false;
     this.transitioning = false;
     this.phase = 1;
+    this.encountersStarted = 0;
+    this.lastDamageSource = null;
     this.nextEncounterAt = sampleInterval(
       encounters.firstWaitSeconds,
       Math.random(),
@@ -349,7 +367,7 @@ export class GameScene extends Phaser.Scene {
     } else if (key === "m") {
       this.toggleMute();
     } else if (key === "r" && this.gameOver) {
-      this.leaveRound(true);
+      this.leaveRound(true, "restart_key");
     }
   };
 
@@ -392,16 +410,23 @@ export class GameScene extends Phaser.Scene {
 
   private primaryAction(): void {
     if (this.transitioning) return;
-    if (this.gameOver) this.leaveRound(true);
+    if (this.gameOver) this.leaveRound(true, "restart_button");
     else if (this.paused) this.togglePause();
   }
 
-  private leaveRound(restart: boolean): void {
+  private leaveRound(
+    restart: boolean,
+    source: RunSource = "restart_button",
+  ): void {
     if (this.transitioning || (!this.gameOver && !this.paused)) return;
     this.transitioning = true;
     dialog.inert = true;
-    if (restart) this.scene.restart();
-    else this.scene.start("MenuScene");
+    if (restart) {
+      this.scene.restart({ runSource: source });
+    } else {
+      endRun();
+      this.scene.start("MenuScene");
+    }
   }
 
   private toggleMute(): void {
@@ -480,14 +505,28 @@ export class GameScene extends Phaser.Scene {
     const arena = this.bossArena();
     this.encounterReward = encounters.rewards[this.phase - 1];
     this.dropsWithoutOrderFood = 0;
-    this.fight = new BossFight(this, arena, profile, {
-      damage: (kind, amount) => this.takeHit(kind, amount),
+    this.encountersStarted += 1;
+    const fight = new BossFight(this, arena, profile, {
+      damage: (kind, amount) =>
+        this.takeHit(
+          kind,
+          amount,
+          kind === "bomb" ? "boss_bomb" : "boss_garbage",
+        ),
       canAttack: (blocked, fromMs, toMs) =>
         this.hasEscapeLane(blocked, fromMs, toMs),
       canDrop: (x, travelMs) => {
         const window = this.fight?.attackWindow;
         return this.hasClearRoute(x, travelMs, window);
       },
+    });
+    this.fight = fight;
+    track("encounter_started", {
+      encounter_index: this.encountersStarted,
+      boss_id: profile.texture,
+      phase: this.phase,
+      goal_kind: fight.goalKind,
+      goal_target: fight.goalTarget,
     });
     this.fightHudBottom = arena.hudBottom;
     this.hud.setBoss(profile.name, this.fight.goalLabel);
@@ -504,6 +543,15 @@ export class GameScene extends Phaser.Scene {
 
   private winEncounter(): void {
     const reward = this.encounterReward;
+    const fight = this.fight;
+    if (fight) {
+      track("encounter_finished", {
+        encounter_index: this.encountersStarted,
+        boss_id: fight.profile.texture,
+        goal_kind: fight.goalKind,
+        result: "won",
+      });
+    }
     this.clearEncounter();
     this.nextEncounterAt =
       this.elapsed +
@@ -821,6 +869,7 @@ export class GameScene extends Phaser.Scene {
       this.takeHit(
         kind,
         kind === "bomb" ? scoring.bombDamage : scoring.garbageDamage,
+        kind === "bomb" ? "falling_bomb" : "falling_garbage",
       );
       return;
     }
@@ -848,7 +897,11 @@ export class GameScene extends Phaser.Scene {
     sfx.powerUp();
   }
 
-  private takeHit(kind: HazardKind, amount: number): boolean {
+  private takeHit(
+    kind: HazardKind,
+    amount: number,
+    source: DamageSource,
+  ): boolean {
     if (this.shieldActive) {
       this.shieldActive = false;
       this.updateBuffHud();
@@ -861,8 +914,18 @@ export class GameScene extends Phaser.Scene {
         ui.floatPowerUpDurationMs,
       );
     } else {
+      const livesBefore = this.lives;
       this.breakCombo();
       this.lives = Math.max(0, this.lives - amount);
+      this.lastDamageSource = source;
+      track("damage_taken", {
+        source,
+        amount,
+        lives_before: livesBefore,
+        lives_after: this.lives,
+        phase: this.phase,
+        encounter_active: this.fight !== null,
+      });
       this.hud.setLives(this.lives);
       this.flashRed();
       this.floatMessage(
@@ -896,7 +959,17 @@ export class GameScene extends Phaser.Scene {
     this.breakCombo();
     const damage = scoring.missedFoodDamage;
     if (damage <= 0) return;
+    const livesBefore = this.lives;
     this.lives = Math.max(0, this.lives - damage);
+    this.lastDamageSource = "missed_food";
+    track("damage_taken", {
+      source: "missed_food",
+      amount: damage,
+      lives_before: livesBefore,
+      lives_after: this.lives,
+      phase: this.phase,
+      encounter_active: this.fight !== null,
+    });
     this.hud.setLives(this.lives);
     this.flashRed();
     this.floatMessage(
@@ -913,6 +986,15 @@ export class GameScene extends Phaser.Scene {
     if (this.gameOver) return;
     this.gameOver = true;
     this.pointerTargetX = null;
+    const fight = this.fight;
+    if (fight) {
+      track("encounter_finished", {
+        encounter_index: this.encountersStarted,
+        boss_id: fight.profile.texture,
+        goal_kind: fight.goalKind,
+        result: "player_died",
+      });
+    }
     this.clearItems();
     this.clearEncounter();
     this.clearFeedback();
@@ -925,6 +1007,13 @@ export class GameScene extends Phaser.Scene {
       this.saveBest();
       this.updateScoreHud();
     }
+    track("run_ended", {
+      phase: this.phase,
+      score: this.score,
+      elapsed_seconds: Math.round(this.elapsed),
+      cause: this.lastDamageSource ?? "unknown",
+    });
+    endRun();
     showDialog(
       "Hungry Cat",
       isRecord ? "Новый рекорд!" : "Поражение",
