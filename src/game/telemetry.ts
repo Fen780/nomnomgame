@@ -34,7 +34,10 @@ export type TelemetryEvent =
   | "encounter_finished"
   | "damage_taken"
   | "shop_opened"
-  | "skin_purchased";
+  | "skin_purchased"
+  | "phase_2_reached"
+  | "phase_3_reached"
+  | "game_won";
 
 type ParamValue = string | number | boolean | readonly (string | number)[];
 
