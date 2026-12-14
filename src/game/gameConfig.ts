@@ -130,6 +130,7 @@ export const GAME_CONFIG = {
     phase2WarningScore: 5, // warning shown this many points before the threshold
     phase3ScoreThreshold: 60, // score needed to reach phase 3
     phase3WarningScore: 5, // warning shown this many points before the threshold
+    victoryScoreThreshold: 100, // phase 3 + this score = victory (run continues)
     phase1Background: "#87ceeb", // light blue sky
     phase2Background: "#8b0000", // hell-red background
     phase3Background: "#1a0b2e", // deep void purple

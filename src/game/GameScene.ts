@@ -98,6 +98,7 @@ export class GameScene extends Phaser.Scene {
   private elapsed = 0;
   private spawnTimer = 0;
   private gameOver = false;
+  private gameWon = false;
   private paused = false;
   private transitioning = false;
   private phase: 1 | 2 | 3 = 1;
@@ -180,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.elapsed = 0;
     this.spawnTimer = 0;
     this.gameOver = false;
+    this.gameWon = false;
     this.paused = false;
     this.transitioning = false;
     this.phase = 1;
@@ -324,6 +326,7 @@ export class GameScene extends Phaser.Scene {
       this.layoutFight();
     }
     this.updatePhase();
+    this.checkVictory();
     if (!this.fight && this.elapsed >= this.nextEncounterAt)
       this.startEncounter();
 
@@ -467,6 +470,11 @@ export class GameScene extends Phaser.Scene {
 
   private startPhase(next: 2 | 3): void {
     this.phase = next;
+    track(next === 2 ? "phase_2_reached" : "phase_3_reached", {
+      phase: next,
+      score: this.score,
+      elapsed_seconds: Math.round(this.elapsed),
+    });
     if (this.phaseWarning) {
       this.tweens.killTweensOf(this.phaseWarning);
       this.phaseWarning.destroy();
@@ -493,6 +501,18 @@ export class GameScene extends Phaser.Scene {
       duration: ui.phase2BannerDurationMs,
       ease: "Cubic.easeOut",
       onComplete: () => banner.destroy(),
+    });
+  }
+
+  /** Victory = phase 3 reached and a large score; the run keeps going. */
+  private checkVictory(): void {
+    if (this.gameWon) return;
+    if (this.phase < 3 || this.score < phases.victoryScoreThreshold) return;
+    this.gameWon = true;
+    track("game_won", {
+      phase: this.phase,
+      score: this.score,
+      elapsed_seconds: Math.round(this.elapsed),
     });
   }
 
@@ -1007,11 +1027,17 @@ export class GameScene extends Phaser.Scene {
       this.saveBest();
       this.updateScoreHud();
     }
+    const outcome = this.gameWon
+      ? "victory"
+      : this.phase < 3
+        ? "defeat"
+        : "unfinished";
     track("run_ended", {
       phase: this.phase,
       score: this.score,
       elapsed_seconds: Math.round(this.elapsed),
       cause: this.lastDamageSource ?? "unknown",
+      outcome,
     });
     endRun();
     showDialog(

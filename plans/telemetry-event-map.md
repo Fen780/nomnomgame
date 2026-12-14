@@ -1,20 +1,21 @@
 # Минимальная карта событий телеметрии — Hungry Cat
 
-Только события, без которых нельзя ответить на пять вопросов. Всё остальное
-(предметы, пауза, фазы, монеты, экипировка скинов, закрытие магазина) намеренно
-исключено. Итог: **7 событий**.
+Только события, без которых нельзя ответить на вопросы ниже. Всё остальное
+(предметы, пауза, монеты, экипировка скинов, закрытие магазина) намеренно
+исключено. Итог: **10 событий**.
 
 ---
 
 ## 1. Вопросы → события
 
-| #   | Вопрос                                                         | События                                   | Что показывает                                               |
-| --- | -------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
-| 1   | Сколько игроков побеждают первого врага и какой тип цели чаще? | `encounter_started`, `encounter_finished` | Старт — знаменатель и `goal_kind`, финиш — победа или смерть |
-| 2   | От чего игроки чаще всего получают урон?                       | `damage_taken`                            | Одно событие, источник различается полем `source`            |
-| 3   | На какой фазе чаще заканчивается попытка?                      | `run_ended`                               | Фаза, счёт и причина смерти                                  |
-| 4   | Начинают ли игроки новую попытку после поражения?              | `run_ended`, `run_started`                | Связка через `previous_run_id` и `attempt_number`            |
-| 5   | Покупают ли игроки скины в магазине?                           | `shop_opened`, `skin_purchased`           | Вход в магазин и успешная покупка                            |
+| #   | Вопрос                                                         | События                                          | Что показывает                                               |
+| --- | -------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| 1   | Сколько игроков побеждают первого врага и какой тип цели чаще? | `encounter_started`, `encounter_finished`        | Старт — знаменатель и `goal_kind`, финиш — победа или смерть |
+| 2   | От чего игроки чаще всего получают урон?                       | `damage_taken`                                   | Одно событие, источник различается полем `source`            |
+| 3   | На какой фазе чаще заканчивается попытка?                      | `run_ended`                                      | Фаза, счёт и причина смерти                                  |
+| 4   | Начинают ли игроки новую попытку после поражения?              | `run_ended`, `run_started`                       | Связка через `previous_run_id` и `attempt_number`            |
+| 5   | Покупают ли игроки скины в магазине?                           | `shop_opened`, `skin_purchased`                  | Вход в магазин и успешная покупка                            |
+| 6   | Доходят ли игроки до поздних фаз и побеждают ли?               | `phase_2_reached`, `phase_3_reached`, `game_won` | Достижение фаз и победа (фаза 3 + очки)                      |
 
 ---
 
@@ -54,15 +55,20 @@
 
 В `endGame()`, один раз за попытку.
 
-| Свойство          | Тип    | Описание                    |
-| ----------------- | ------ | --------------------------- |
-| `phase`           | int    | `1` \| `2` \| `3`           |
-| `score`           | int    | Итоговый счёт               |
-| `elapsed_seconds` | int    | Длительность попытки        |
-| `cause`           | string | Источник смертельного урона |
-| `attempt_number`  | int    | Номер попытки               |
+| Свойство          | Тип    | Описание                              |
+| ----------------- | ------ | ------------------------------------- |
+| `phase`           | int    | `1` \| `2` \| `3`                     |
+| `score`           | int    | Итоговый счёт                         |
+| `elapsed_seconds` | int    | Длительность попытки                  |
+| `cause`           | string | Источник смертельного урона           |
+| `attempt_number`  | int    | Номер попытки                         |
+| `outcome`         | string | `victory` \| `defeat` \| `unfinished` |
 
 `cause` использует те же значения, что `damage_taken.source`.
+
+`outcome` — надёжный признак победы: `victory` (фаза 3 и счёт ≥ порога победы),
+`defeat` (фаза 3 так и не достигнута), `unfinished` (фаза 3 достигнута, но победа
+не набрана). Победа никогда не выводится из факта завершения попытки.
 
 ### 3.3 `encounter_started`
 
@@ -133,6 +139,37 @@
 `order_price`/`price` как **доход по цели**, поэтому такое значение не попадёт
 в отчёт «Параметры целей», а будет учтено как выручка.
 
+### 3.8 `phase_2_reached`
+
+В `startPhase(2)`, когда счёт достиг `phases.phase2ScoreThreshold` (20).
+
+| Свойство          | Тип | Описание               |
+| ----------------- | --- | ---------------------- |
+| `phase`           | int | `2`                    |
+| `score`           | int | Счёт на переходе       |
+| `elapsed_seconds` | int | Время с начала попытки |
+
+### 3.9 `phase_3_reached`
+
+В `startPhase(3)`, когда счёт достиг `phases.phase3ScoreThreshold` (60).
+
+| Свойство          | Тип | Описание               |
+| ----------------- | --- | ---------------------- |
+| `phase`           | int | `3`                    |
+| `score`           | int | Счёт на переходе       |
+| `elapsed_seconds` | int | Время с начала попытки |
+
+### 3.10 `game_won`
+
+Победа: достигнута фаза 3 и счёт ≥ `phases.victoryScoreThreshold` (100).
+Отправляется один раз за попытку; игра после победы не заканчивается.
+
+| Свойство          | Тип | Описание             |
+| ----------------- | --- | -------------------- |
+| `phase`           | int | `3`                  |
+| `score`           | int | Счёт в момент победы |
+| `elapsed_seconds` | int | Время до победы      |
+
 ---
 
 ## 4. Жизненный цикл
@@ -144,9 +181,13 @@ flowchart TD
     C --> D{lives zero}
     D -->|no| B
     D -->|yes| E[encounter_finished player_died]
-    E --> F[run_ended]
+    E --> F[run_ended outcome]
     B --> G[encounter_finished won]
     G --> B
+    A -.score 20.-> P2[phase_2_reached]
+    P2 -.score 60.-> P3[phase_3_reached]
+    P3 -.score 100.-> W[game_won]
+    W --> P3
     F --> H[run_started restart]
     F --> I[shop_opened]
     I --> J[skin_purchased]
@@ -213,19 +254,33 @@ purchase_rate   = count(distinct player_id с skin_purchased) / count(distinct p
 Дополнительно: доля визитов с `affordable_count = 0`, распределение
 `skin_purchased.skin_id`, средний `coins_balance` на входе в магазин.
 
+### Q6. Фазы и победа
+
+```
+phase2_rate  = count(distinct player_id с phase_2_reached) / count(distinct player_id с run_started)
+phase3_rate  = count(distinct player_id с phase_3_reached) / count(distinct player_id с run_started)
+victory_rate = count(distinct player_id с game_won) / count(distinct player_id с run_started)
+```
+
+Победу надёжно отбирает отдельная цель `game_won` либо `run_ended.outcome = "victory"`.
+`defeat` — игрок не достиг фазы 3, `unfinished` — достиг, но не набрал победу.
+Победа никогда не подменяется любым завершением игры.
+
 ---
 
 ## 6. Точки внедрения
 
-| Событие                          | Место                                                                                            |
-| -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `run_started`                    | [`GameScene.create()`](src/game/GameScene.ts:152), [`MenuScene` Play](src/game/MenuScene.ts:100) |
-| `run_ended`                      | [`GameScene.endGame()`](src/game/GameScene.ts:912)                                               |
-| `encounter_started`              | [`GameScene.startEncounter()`](src/game/GameScene.ts:474)                                        |
-| `encounter_finished won`         | [`GameScene.winEncounter()`](src/game/GameScene.ts:505)                                          |
-| `encounter_finished player_died` | [`GameScene.endGame()`](src/game/GameScene.ts:912) до `clearEncounter()`                         |
-| `damage_taken`                   | [`GameScene.takeHit()`](src/game/GameScene.ts:851) и [`missFood()`](src/game/GameScene.ts:895)   |
-| `shop_opened`, `skin_purchased`  | [`MenuScene` магазин](src/game/MenuScene.ts:64)                                                  |
+| Событие                              | Место                                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `run_started`                        | [`GameScene.create()`](src/game/GameScene.ts:161), [`MenuScene` Play](src/game/MenuScene.ts:100) |
+| `run_ended`                          | [`GameScene.endGame()`](src/game/GameScene.ts:1005)                                              |
+| `encounter_started`                  | [`GameScene.startEncounter()`](src/game/GameScene.ts:519)                                        |
+| `encounter_finished won`             | [`GameScene.winEncounter()`](src/game/GameScene.ts:564)                                          |
+| `encounter_finished player_died`     | [`GameScene.endGame()`](src/game/GameScene.ts:1005) до `clearEncounter()`                        |
+| `damage_taken`                       | [`GameScene.takeHit()`](src/game/GameScene.ts:920) и [`missFood()`](src/game/GameScene.ts:978)   |
+| `phase_2_reached`, `phase_3_reached` | [`GameScene.startPhase()`](src/game/GameScene.ts:471)                                            |
+| `game_won`                           | [`GameScene.checkVictory()`](src/game/GameScene.ts:508)                                          |
+| `shop_opened`, `skin_purchased`      | [`MenuScene` магазин](src/game/MenuScene.ts:80)                                                  |
 
 Минимальные правки в коде:
 
@@ -237,15 +292,17 @@ purchase_rate   = count(distinct player_id с skin_purchased) / count(distinct p
 3. `scene.start("GameScene", { source })` и `scene.restart({ source })`, чтобы
    заполнить `run_started.source` и `previous_run_id`.
 4. Счётчик `encounter_index` сбрасывается в `create()` и растёт в `startEncounter()`.
+5. `startPhase()` шлёт `phase_2_reached` / `phase_3_reached`; `checkVictory()` один
+   раз шлёт `game_won` при фазе 3 и счёте ≥ `phases.victoryScoreThreshold`;
+   `run_ended` получает `outcome` (`victory` / `defeat` / `unfinished`).
 
 ---
 
 ## 7. Что сознательно не собираем
 
-| Событие                        | Почему не нужно для пяти вопросов                              |
+| Событие                        | Почему не нужно для вопросов                                   |
 | ------------------------------ | -------------------------------------------------------------- |
 | `session_started`              | Идентификаторы создаются лениво в конверте                     |
-| `phase_started`                | `run_ended.phase` уже отвечает на вопрос 3                     |
 | `item_caught`, `item_missed`   | Не влияют на источники урона: пропуск еды уже в `damage_taken` |
 | `powerup_collected`            | Не входит в вопросы                                            |
 | `coins_earned`                 | Доход виден по `shop_opened.coins_balance`                     |
@@ -291,6 +348,9 @@ purchase_rate   = count(distinct player_id с skin_purchased) / count(distinct p
 | `encounter_started`  | Появился босс                       |
 | `encounter_finished` | Босс побеждён или игрок погиб в бою |
 | `damage_taken`       | Игрок потерял жизни                 |
+| `phase_2_reached`    | Достигнута фаза 2 (20 очков)        |
+| `phase_3_reached`    | Достигнута фаза 3 (60 очков)        |
+| `game_won`           | Победа: фаза 3 и порог очков        |
 | `shop_opened`        | Открыт магазин                      |
 | `skin_purchased`     | Куплен скин                         |
 
@@ -317,7 +377,7 @@ purchase_rate   = count(distinct player_id с skin_purchased) / count(distinct p
    `[telemetry] event_name { ... }`. В собранной версии логи включаются
    параметром `?telemetry_debug=1`.
 3. На вкладке Network искать запросы к `mc.yandex.ru/collect`.
-4. В Метрике: «Цели» → проверить, что все семь целей созданы, затем
+4. В Метрике: «Цели» → проверить, что все десять целей созданы, затем
    «Отчёты → Конверсии → Достижение целей».
 
 ### Требования к настройке целей
