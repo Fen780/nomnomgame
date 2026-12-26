@@ -70,6 +70,19 @@
 
 Задание первой практики и домашней работы: [`ASSIGNMENT_01.md`](./ASSIGNMENT_01.md).
 
+План игровой аналитики и результаты телеметрии: [`ANALYTICS_PLAN.md`](./ANALYTICS_PLAN.md).
+
+## Игровая аналитика
+
+План аналитики и результаты проверки собраны в [`ANALYTICS_PLAN.md`](./ANALYTICS_PLAN.md) — это основной документ по Практике №5: пять продуктовых вопросов, карта из десяти событий, воронка и отчёт «Конверсии», три предварительных вывода и известные ограничения данных. Дополнительно события и параметры описаны в [`plans/telemetry-event-map.md`](./plans/telemetry-event-map.md), а диагностика доставки целей — в [`plans/telemetry-metrica-diagnostics.md`](./plans/telemetry-metrica-diagnostics.md).
+
+Игра отправляет анонимную телеметрию в **Яндекс.Метрику** (счётчик `114793173`, сниппет в [`index.html`](index.html:10)). Модуль [`telemetry.ts`](src/game/telemetry.ts:1) вызывает `ym(id, "reachGoal", event, params)` в точках перехода; зависимости и бэкенд не нужны. Идентификаторы анонимные: `player_id` в `localStorage`, `session_id` в `sessionStorage`, `run_id` — на попытку; персональные данные и покадровые координаты не собираются.
+
+Собираются **десять** событий: `run_started`, `run_ended`, `encounter_started`, `encounter_finished`, `damage_taken`, `shop_opened`, `skin_purchased`, `phase_2_reached`, `phase_3_reached`, `game_won`.
+
+- **Проверка:** в dev-режиме каждое событие печатается в консоль как `[telemetry] event { ... }`; в собранной версии логи включаются параметром `?telemetry_debug=1`. Если счётчик недоступен, `track()` один раз предупреждает `[telemetry] window.ym is missing`.
+- В Метрике нужно вручную создать десять целей типа «Целевое событие» с посимвольно совпадающими идентификаторами — цели не собирают данные задним числом.
+
 ## 1. Что нужно установить
 
 - **Node.js 22 LTS** (или Node.js >= 20.19)
@@ -159,6 +172,10 @@ pnpm run preview
 .
 ├── .github/workflows/deploy.yml   # автоматическая публикация
 ├── assets/                        # SVG-спрайты и фоны
+├── metrika/                       # снимки отчётов Метрики (воронка, конверсии, посетители)
+├── plans/
+│   ├── telemetry-event-map.md      # карта событий, параметры и точки внедрения
+│   └── telemetry-metrica-diagnostics.md  # диагностика доставки целей в Метрику
 ├── src/
 │   ├── game/
 │   │   ├── gameConfig.ts          # баланс, фазы и параметры встреч
@@ -169,6 +186,7 @@ pnpm run preview
 │   │   ├── arcadeHud.ts           # обновление игровой панели в DOM
 │   │   ├── arcadeScreens.ts       # экраны меню, паузы и результата, управление фокусом
 │   │   ├── profile.ts             # монеты, каталог, покупка и выбор обликов
+│   │   ├── telemetry.ts           # анонимная телеметрия в Яндекс.Метрику
 │   │   ├── types.ts               # общие типы (ItemKind, FallingItem)
 │   │   ├── items.ts               # выбор предметов и расчёт позиций появления
 │   │   ├── sounds.ts              # процедурные звуки на WebAudio (без ассетов)
@@ -176,10 +194,14 @@ pnpm run preview
 │   ├── main.ts                    # точка входа
 │   └── style.css                  # раскладка, HUD, экраны и экранные стрелки
 ├── AGENTS.md                      # правила для AI-кодинга
+├── ANALYTICS_PLAN.md              # продуктовые вопросы, события, воронка и выводы
 ├── CHANGELOG.md                   # короткий журнал своей работы
+├── PLAY_TEST.md                   # записи плейтестов и правок по ним
+├── PERFORMANCE_NOTES.md           # длинная сессия, браузеры и телефон
+├── TEACHER_SETUP.md               # подготовка шаблона преподавателем
 ├── TROUBLESHOOTING.md             # если что-то не запускается
 ├── game_scheme.mmd                # схема меню, забега, встреч и магазина в Mermaid
-├── index.html                     # разметка меню, HUD и кнопок
+├── index.html                     # разметка меню, HUD, кнопок и сниппет Метрики
 ├── package.json
 ├── tsconfig.json
 └── vite.config.ts
